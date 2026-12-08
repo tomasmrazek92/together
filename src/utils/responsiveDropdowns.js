@@ -48,7 +48,7 @@ export function initResponsiveDropdowns() {
       });
 
       // Mark the list
-      $collapseTarget.addClass('mob-dd-list');
+      $collapseTarget.addClass('mob-dd-list').attr('no-scrollbar', 'true');
 
       // Clicking any item closes the dropdown
       $collapseTarget.on('click.mobdd', '> *', function () {
@@ -67,16 +67,43 @@ export function initResponsiveDropdowns() {
       observeActive();
     }
 
+    // Cap the list to the space left inside the nearest clipping ancestor (sections are
+    // overflow:hidden — a short filtered job list cut the dropdown off) and the viewport.
+    function getMaxHeight() {
+      var el = $collapseTarget[0];
+      var top = el.getBoundingClientRect().top;
+      var limit = window.innerHeight * 0.6;
+      var parent = el.parentElement;
+      while (parent && parent !== document.body) {
+        if (getComputedStyle(parent).overflowY !== 'visible') {
+          limit = Math.min(limit, parent.getBoundingClientRect().bottom - top - 16);
+          break;
+        }
+        parent = parent.parentElement;
+      }
+      return Math.max(limit, 160);
+    }
+
     function open() {
       isOpen = true;
       $trigger.addClass('is-open');
-      gsap.to($collapseTarget, { height: 'auto', opacity: 1, duration: 0.35, ease: 'power2.out' });
+      $collapseTarget.css('max-height', getMaxHeight() + 'px');
+      gsap.to($collapseTarget, {
+        height: 'auto',
+        opacity: 1,
+        duration: 0.35,
+        ease: 'power2.out',
+        onComplete: function () {
+          if (isOpen) $collapseTarget.css({ overflowY: 'auto', overscrollBehavior: 'contain' });
+        },
+      });
       gsap.to($arrow, { rotation: 180, duration: 0.3, ease: 'power2.out' });
     }
 
     function close() {
       isOpen = false;
       $trigger.removeClass('is-open');
+      $collapseTarget.css({ overflowY: 'hidden', overscrollBehavior: '' });
       gsap.to($collapseTarget, { height: 0, opacity: 0, duration: 0.28, ease: 'power2.in' });
       gsap.to($arrow, { rotation: 0, duration: 0.25, ease: 'power2.in' });
     }
@@ -88,7 +115,7 @@ export function initResponsiveDropdowns() {
       $trigger.off('click.mobdd').remove();
       $wrapper.find('.mob-dd-wrap').contents().unwrap();
       $wrapper.removeClass('mob-dd-active');
-      $collapseTarget.removeClass('mob-dd-active mob-dd-list');
+      $collapseTarget.removeClass('mob-dd-active mob-dd-list').removeAttr('no-scrollbar');
       $(document).off('click.mobdd-' + uid);
 
       gsap.set($collapseTarget, { clearProps: 'all' });
