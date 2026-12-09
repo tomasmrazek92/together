@@ -1,5 +1,8 @@
-export function initCSSMarquee() {
-  const marquees = Array.from(document.querySelectorAll('[data-css-marquee]'));
+// Pass `elements` to set up only those marquees (e.g. ones built after page load)
+export function initCSSMarquee(elements) {
+  const marquees = elements
+    ? Array.from(elements)
+    : Array.from(document.querySelectorAll('[data-css-marquee]'));
 
   // [data-marquee-split="992"]: at or below that width, the second half of the items
   // moves into a reversed sibling row, so one CMS list renders as two rows

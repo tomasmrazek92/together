@@ -1,3 +1,6 @@
+import { initCSSMarquee } from './osmo';
+
+
 // All Filters Check
 $(document).ready(function () {
   $(document).on('click', '.tab-item, .models_sort-dropdown-item', function () {
@@ -54,9 +57,9 @@ $(function () {
   var seen = new WeakSet(); // items we've already handled
 
   function applyResult($item, result) {
-    // No provider page, or no live model on it: the provider drops out of the section.
+    // No live model: the provider drops out of the section.
     // Every marquee copy hides the same cards, so the loop stays seamless.
-    if (!result.hasProviderPage || result.count === 0) {
+    if (result.count === 0) {
       $item.closest('.w-dyn-item').css('display', 'none');
       return;
     }
@@ -64,23 +67,18 @@ $(function () {
       .find('[data-label]')
       .text(result.count + (result.count === 1 ? ' model' : ' models'))
       .css('opacity', 1);
+    // Live models but only a stub provider page: show the card without a link
+    if (!result.hasProviderPage) {
+      $item.closest('.w-dyn-item').css('pointer-events', 'none');
+      $item.find('a').removeAttr('href');
+    }
   }
 
-  function processItem($item) {
-    var el = $item[0];
-    if (!el || seen.has(el)) return;
-    seen.add(el);
-
-    var href = $item.find('a').attr('href');
-    if (!href) return;
-
-    if (cache[href]) {
-      applyResult($item, cache[href]);
-      return;
-    }
-
-    return $.ajax({ url: href, method: 'GET' })
-      .then(function (html) {
+  // Load a provider page once and read its live-model count
+  function fetchResult(href) {
+    if (cache[href]) return $.Deferred().resolve(cache[href]).promise();
+    return $.ajax({ url: href, method: 'GET' }).then(
+      function (html) {
         var $page = $(html);
         cache[href] = {
           count: $page.find('[data-model-reference]').length,
@@ -92,9 +90,76 @@ $(function () {
               $page.find('[data-provider-page]').length >
             0,
         };
-        applyResult($item, cache[href]);
-      })
-      .catch(function () {});
+        return cache[href];
+      },
+      function () {
+        return $.Deferred().resolve(null).promise();
+      }
+    );
+  }
+
+  function processItem($item) {
+    var el = $item[0];
+    if (!el || seen.has(el)) return;
+    seen.add(el);
+
+    var href = $item.find('a').attr('href');
+    if (!href) return;
+
+    return fetchResult(href).then(function (result) {
+      if (result) applyResult($item, result);
+    });
+  }
+
+  // [data-providers-marquee]: ONE CMS list of providers. Count every provider first,
+  // drop the ones with no live model, then split the rest into two rows and start
+  // the marquee, so nobody sees a card disappear.
+  function buildProvidersMarquee(wrap) {
+    var list = wrap.querySelector('[data-css-marquee-list]');
+    if (!list) return;
+    var cells = Array.from(list.children);
+    var index = 0;
+    $(wrap).css({ opacity: 0, transition: 'opacity 0.4s' });
+
+    function nextBatch() {
+      var batch = cells.slice(index, index + batchSize);
+      index += batchSize;
+      if (!batch.length) return finish();
+      var promises = batch.map(function (cell) {
+        var $card = $(cell).find('.models-marquee_item');
+        if ($card[0]) seen.add($card[0]);
+        var href = $card.find('a').attr('href');
+        if (!href) {
+          cell.remove();
+          return null;
+        }
+        return fetchResult(href).then(function (result) {
+          if (!result) return; // page didn't load: keep the card as it is
+          if (result.count === 0) cell.remove();
+          else applyResult($card, result);
+        });
+      });
+      $.when.apply($, promises).always(nextBatch);
+    }
+
+    function finish() {
+      var live = Array.from(list.children);
+      var row2 = wrap.cloneNode(false);
+      row2.removeAttribute('data-providers-marquee');
+      row2.classList.add('is-second');
+      row2.setAttribute('data-css-marquee', 'reverse');
+      var list2 = list.cloneNode(false);
+      live.slice(Math.ceil(live.length / 2)).forEach(function (cell) {
+        list2.appendChild(cell);
+      });
+      row2.appendChild(list2);
+      wrap.after(row2);
+      wrap.setAttribute('data-css-marquee', '');
+      initCSSMarquee([wrap, row2]);
+      $(wrap).add(row2).css('opacity', 1);
+    }
+
+    nextBatch();
   }
 
   function runBatch(items, index) {
@@ -112,8 +177,11 @@ $(function () {
     });
   }
 
+  var providersWrap = document.querySelector('[data-providers-marquee]');
+  if (providersWrap) buildProvidersMarquee(providersWrap);
+
   // Initial pass — whatever's in the DOM right now (originals, plus any clones already created).
-  runBatch($('.models-marquee_item').toArray(), 0);
+  runBatch($('.models-marquee_item').not('[data-providers-marquee] .models-marquee_item').toArray(), 0);
 
   // Catch clones the marquee library creates later (on init, on resize, etc.).
   var observer = new MutationObserver(function (mutations) {
