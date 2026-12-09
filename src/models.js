@@ -54,13 +54,16 @@ $(function () {
   var seen = new WeakSet(); // items we've already handled
 
   function applyResult($item, result) {
-    if (result.count > 0) {
-      $item.find('[data-label]').text(result.count + ' models').css('opacity', 1);
+    // No provider page, or no live model on it: the provider drops out of the section.
+    // Every marquee copy hides the same cards, so the loop stays seamless.
+    if (!result.hasProviderPage || result.count === 0) {
+      $item.closest('.w-dyn-item').css('display', 'none');
+      return;
     }
-    if (!result.hasProviderPage) {
-      $item.closest('.w-dyn-item').css('pointer-events', 'none');
-      $item.find('a').remove();
-    }
+    $item
+      .find('[data-label]')
+      .text(result.count + (result.count === 1 ? ' model' : ' models'))
+      .css('opacity', 1);
   }
 
   function processItem($item) {
