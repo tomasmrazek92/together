@@ -65,13 +65,18 @@ export function initCSSMarquee(elements) {
     if ($(marquee).find('[data-css-marquee-list][data-clone]').length) return;
     const direction = marquee.dataset.marqueeDirection === 'reverse' ? 'reverse' : 'normal';
     // Split rows are half-length lists: one clone per row is enough for the loop
-    const copies = marquee.matches('[data-marquee-split-active], [data-marquee-split-row]') ? 1 : 2;
+    const baseCopies = marquee.matches('[data-marquee-split-active], [data-marquee-split-row]') ? 1 : 2;
     const pixelsPerSecond = parseInt($(marquee).attr('data-marquee-speed')) || 75;
     const playState = hasBreakpoint(marquee) ? 'paused' : 'running';
     $(marquee)
       .find('[data-css-marquee-list]')
       .each(function () {
         const duration = this.offsetWidth / pixelsPerSecond + 's';
+        // A short list (e.g. a provider with 1-2 models) needs more copies to fill
+        // the row, or the loop shows an empty gap before it restarts
+        // (a hidden list measures 0 wide: keep the default then, and never exceed 20 copies)
+        const fill = this.offsetWidth ? Math.ceil(marquee.offsetWidth / this.offsetWidth) : 0;
+        const copies = Math.min(20, Math.max(baseCopies, fill));
         const css = { animationDuration: duration, animationPlayState: playState, animationDirection: direction };
         $(this).css(css);
         for (let i = 0; i < copies; i++) {
