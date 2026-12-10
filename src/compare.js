@@ -280,6 +280,14 @@
     out.textContent = value || '–';
   }
 
+  // Every group repeats the "Model" name row as its header, so it never counts as content:
+  // a group with only that row left (e.g. Features when neither model has any) goes too.
+  function dropEmptyGroups() {
+    root.querySelectorAll('[data-cmp-group]').forEach((g) => {
+      if (!g.querySelector('[data-cmp-row]:not([data-cmp-row="name"])')) g.remove();
+    });
+  }
+
   // No model data: work from what Webflow rendered. Empty cell = "–", row empty on both sides = gone.
   function tidyServerTable() {
     root.querySelectorAll('[data-cmp-row]').forEach((row) => {
@@ -291,9 +299,7 @@
       });
       return null;
     });
-    root.querySelectorAll('[data-cmp-group]').forEach((g) => {
-      if (!g.querySelector('[data-cmp-row]')) g.remove();
-    });
+    dropEmptyGroups();
   }
 
   function renderTables(a, b) {
@@ -316,9 +322,7 @@
       fillCell(row.querySelector('[data-cmp-cell="a"]'), a, key, va);
       fillCell(row.querySelector('[data-cmp-cell="b"]'), b, key, vb);
     });
-    root.querySelectorAll('[data-cmp-group]').forEach((g) => {
-      if (!g.querySelector('[data-cmp-row]')) g.remove();
-    });
+    dropEmptyGroups();
   }
 
   /* ============================== RESULT VIEW ============================== */
