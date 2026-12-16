@@ -39,6 +39,7 @@
   // Closed providers publish no weights, so these rows say so instead of hiding.
   const CLOSED_UNDISCLOSED = ['params', 'active', 'quant'];
   const RELATED_COUNT = 4;
+  const PRICE_ROWS = ['input', 'cached', 'output'];
   const DATA_URL = '/compare-data';
 
   /* ============================== DATA ============================== */
@@ -91,7 +92,16 @@
       // Deployments are a Together offering: closed models never show any, whatever the CMS holds.
       deploy: kind === 'closed' ? [] : listValues(el, 'deploy', 'data-v'),
       tags: new Set(listValues(el, 'tags', 'data-s')),
+      promo: readPromo(el),
     };
+  }
+
+  // Active promo = a [data-cmp-promo] child, rendered by Webflow only while End Date >= today (site rule).
+  function readPromo(el) {
+    const p = el.querySelector('[data-cmp-promo]');
+    if (!p) return null;
+    const promo = { input: attr(p, 'data-input'), cached: attr(p, 'data-cached'), output: attr(p, 'data-output') };
+    return promo.input || promo.cached || promo.output ? promo : null;
   }
 
   function readData(scope) {
@@ -321,8 +331,29 @@
       }
       fillCell(row.querySelector('[data-cmp-cell="a"]'), a, key, va);
       fillCell(row.querySelector('[data-cmp-cell="b"]'), b, key, vb);
+      if (PRICE_ROWS.includes(key)) {
+        const onA = fillPromo(row.querySelector('[data-cmp-cell="a"]'), a, key);
+        const onB = fillPromo(row.querySelector('[data-cmp-cell="b"]'), b, key);
+        // Promo tag: the Tag component in the row label (instances can't carry custom attributes).
+        const tag = row.querySelector('[data-cmp-promo-tag], th .tag');
+        if (tag) tag.style.display = onA || onB ? '' : 'none';
+      }
     });
     dropEmptyGroups();
+  }
+
+  // Price cell: base price ([data-promo] strikes it) + promo price ([data-cmp-promo-price]), both Webflow-built.
+  // Pair pages render the promo server-side already; this gives /compare?a=&b= the same result.
+  function fillPromo(cell, m, key) {
+    const promo = m.promo && m.promo[key];
+    const el = cell && cell.querySelector('[data-cmp-promo-price]');
+    const base = cell && cell.querySelector('.body-s:not([data-cmp-promo-price])');
+    if (!el || !base) return !!promo;
+    el.textContent = promo ? price(promo) : '';
+    el.hidden = !promo;
+    el.classList.remove('w-dyn-bind-empty');
+    base.setAttribute('data-promo', promo ? 'true' : 'false');
+    return !!promo;
   }
 
   /* ============================== RESULT VIEW ============================== */
@@ -696,6 +727,8 @@
     const s = document.createElement('style');
     s.id = 'cmp-styles';
     s.textContent = `
+[data-promo="true"]{text-decoration:line-through}
+[data-cmp-promo-price][hidden]{display:none}
 [data-cmp-state="pick"] [data-cmp-view="result"],[data-cmp-state="result"] [data-cmp-view="pick"]{display:none}
 .cmp-card .library-models_list{flex-wrap:wrap}
 .cmp-card_slot .cmp-card{height:100%}
