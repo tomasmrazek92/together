@@ -100,7 +100,7 @@
   function readPromo(el) {
     const p = el.querySelector('[data-cmp-promo]');
     if (!p) return null;
-    const promo = { input: attr(p, 'data-input'), cached: attr(p, 'data-cached'), output: attr(p, 'data-output') };
+    const promo = { input: attr(p, 'data-input'), cached: attr(p, 'data-cached'), output: attr(p, 'data-output'), end: attr(p, 'data-end') };
     return promo.input || promo.cached || promo.output ? promo : null;
   }
 
@@ -152,11 +152,13 @@
     const n = parseFloat(String(v).replace(/[^0-9.]/g, ''));
     return Number.isFinite(n) ? n : null;
   };
-  // CMS prices are typed by hand: "$1.40", ".2", "4". Show them all as $x.xx.
+  // CMS prices are typed by hand: "$1.40", ".2", "4". Show at least 2 decimals, keep more ("$0.234").
   const price = (v) => {
     if (!v) return '';
     const n = priceNum(v);
-    return n == null ? v : '$' + n.toFixed(2);
+    if (n == null) return v;
+    const decimals = (String(v).split('.')[1] || '').replace(/[^0-9]/g, '').length;
+    return '$' + n.toFixed(Math.min(Math.max(2, decimals), 6));
   };
   const modelUrl = (m) => (m.kind === 'open' ? `/models/${m.slug}` : '');
   const isPickable = (m) => (m.kind === 'closed' ? m.inCompare : PICKER_TYPES.includes(m.typeSlug));
@@ -339,7 +341,17 @@
         if (tag) tag.style.display = onA || onB ? '' : 'none';
       }
     });
+    fillPromoNote(a, b);
     dropEmptyGroups();
+  }
+
+  // "Promotion on A valid until X and B valid until Y." under the pricing table ([data-cmp-promo-note]).
+  function fillPromoNote(a, b) {
+    const note = root.querySelector('[data-cmp-promo-note]');
+    if (!note) return;
+    const parts = [a, b].filter((m) => m.promo && m.promo.end).map((m) => `${m.name} valid until ${m.promo.end}`);
+    note.textContent = parts.length ? `Promotion on ${parts.join(' and ')}.` : '';
+    note.hidden = !parts.length;
   }
 
   // Price cell: base price ([data-promo] strikes it) + promo price ([data-cmp-promo-price]), both Webflow-built.
@@ -728,7 +740,7 @@
     s.id = 'cmp-styles';
     s.textContent = `
 [data-promo="true"]{text-decoration:line-through}
-[data-cmp-promo-price][hidden]{display:none}
+[data-cmp-promo-price][hidden],[data-cmp-promo-note][hidden]{display:none}
 [data-cmp-state="pick"] [data-cmp-view="result"],[data-cmp-state="result"] [data-cmp-view="pick"]{display:none}
 .cmp-card .library-models_list{flex-wrap:wrap}
 .cmp-card_slot .cmp-card{height:100%}
