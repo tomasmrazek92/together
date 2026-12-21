@@ -9,6 +9,20 @@ function navDropdowns() {
   var activeKey = null;
   var isOpen = false;
 
+  // Optimize renders one nav per variation (hidden ones are display:none), so measure the rendered copy.
+  function rendered($els) {
+    return $els.filter(function () {
+      return this.getClientRects().length > 0;
+    });
+  }
+
+  // The panel inside the rendered nav copy (panels themselves are display:none until opened).
+  function panelFor(key) {
+    var sel = '[data-dropdown-target="' + key + '"]';
+    var $p = rendered($navDropdowns).find(sel);
+    return $p.length ? $p.first() : $(sel).first();
+  }
+
   // -- A11y: set ARIA attributes on triggers and panels --
   $triggers.each(function () {
     var $t = $(this);
@@ -17,28 +31,21 @@ function navDropdowns() {
       'aria-expanded': 'false',
       'aria-haspopup': 'true',
     });
-    // Link trigger to its panel via aria-controls if the panel has an id
-    var $panel = $('[data-dropdown-target="' + key + '"]');
-    if (!$panel.attr('id')) {
-      $panel.attr('id', 'nav-dropdown-' + key);
-    }
-    $t.attr('aria-controls', $panel.attr('id'));
+    // Link trigger to its panel via aria-controls; Optimize copies need unique ids.
+    $('[data-dropdown-target="' + key + '"]').each(function (i) {
+      if (!this.id) this.id = 'nav-dropdown-' + key + (i ? '-' + i : '');
+    });
+    var $panel = panelFor(key);
+    if ($panel.length) $t.attr('aria-controls', $panel[0].id);
   });
 
   $dropdowns.attr('role', 'region');
 
   gsap.set($navDropdowns, { opacity: 0 });
 
-  // Optimize renders one nav per variation (hidden ones are display:none), so measure the rendered copy.
-  function rendered($els) {
-    return $els.filter(function () {
-      return this.getClientRects().length > 0;
-    });
-  }
-
   function getTargetX($trigger, $target) {
     var box = rendered($navDropdowns)[0] || $navDropdowns[0];
-    var panel = rendered($target)[0] || $target[0];
+    var panel = $target[0];
     var emSize = parseFloat(getComputedStyle(box).fontSize);
     var offset = 1.5 * emSize;
     var triggerLeft = $trigger[0].getBoundingClientRect().left;
@@ -58,7 +65,7 @@ function navDropdowns() {
     activeKey = key;
 
     var $target = $('[data-dropdown-target="' + key + '"]');
-    var targetX = getTargetX($trigger, $target);
+    var targetX = getTargetX($trigger, panelFor(key));
 
     // Update ARIA states
     $triggers.attr('aria-expanded', 'false');
@@ -153,7 +160,7 @@ function navDropdowns() {
         } else {
           openDropdown(key, $t);
           // Move focus into the opened panel's first focusable element
-          var $panel = $('[data-dropdown-target="' + key + '"]');
+          var $panel = panelFor(key);
           var $firstFocusable = $panel.find('a, button, input, [tabindex]:not([tabindex="-1"])').first();
           if ($firstFocusable.length) {
             $firstFocusable.focus();
@@ -171,19 +178,20 @@ function navDropdowns() {
       // Arrow keys to move between triggers
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         e.preventDefault();
-        var idx = $triggers.index($t);
+        var $shown = rendered($triggers);
+        var idx = $shown.index($t);
         var next =
           e.key === 'ArrowRight'
-            ? (idx + 1) % $triggers.length
-            : (idx - 1 + $triggers.length) % $triggers.length;
-        $triggers.eq(next).focus();
+            ? (idx + 1) % $shown.length
+            : (idx - 1 + $shown.length) % $shown.length;
+        $shown.eq(next).focus();
       }
     });
 
     // -- A11y: Escape key while focus is inside a dropdown panel --
     $navDropdowns.on('keydown', function (e) {
       if (e.key === 'Escape' && isOpen) {
-        var $activeTrigger = $triggers.filter('[data-dropdown-trigger="' + activeKey + '"]');
+        var $activeTrigger = rendered($triggers).filter('[data-dropdown-trigger="' + activeKey + '"]');
         closeAll();
         $activeTrigger.focus();
       }
