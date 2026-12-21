@@ -1,7 +1,7 @@
 // Splits a CMS list into tabs when it is long enough and its items fall into 2+ groups.
 // [data-day-tabs="list"] on the .w-dyn-items, [data-day-tabs="date"] on each item's date text,
 // optional [data-day-tabs="wrap"] in the same section to place the tabs.
-// Post-event pages group by the Tag component text ([fs-list-field]) first, falling back to dates.
+// Post-event pages group by tag only when a tag has a CMS Tab label (fs-list-field value); else by date.
 // The Tag's filter-instance prop (CMS Tab label) renders as the fs-list-field value and names the tab.
 // Post-event = [data-event-state="post"] on page-wrapper (conditional on the Post-event switch).
 // Optional on the list: data-day-tabs-year="show" keeps the year in date tab labels.
@@ -29,7 +29,10 @@ export function initDayTabs() {
 
     let role = null;
     let groups = [];
-    if (isPostEvent) {
+    const hasTabLabel = $items
+      .find(SEL.group)
+      .filter((_, el) => ($(el).attr('fs-list-field') || '').trim()).length > 0;
+    if (isPostEvent && hasTabLabel) {
       groups = collect('group');
       if (groups.length >= 2) role = 'group';
     }
