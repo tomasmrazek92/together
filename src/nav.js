@@ -29,13 +29,23 @@ function navDropdowns() {
 
   gsap.set($navDropdowns, { opacity: 0 });
 
+  // Optimize renders one nav per variation (hidden ones are display:none), so measure the rendered copy.
+  function rendered($els) {
+    return $els.filter(function () {
+      return this.getClientRects().length > 0;
+    });
+  }
+
   function getTargetX($trigger, $target) {
-    var emSize = parseFloat(getComputedStyle($navDropdowns[0]).fontSize);
+    var box = rendered($navDropdowns)[0] || $navDropdowns[0];
+    var panel = rendered($target)[0] || $target[0];
+    var emSize = parseFloat(getComputedStyle(box).fontSize);
     var offset = 1.5 * emSize;
     var triggerLeft = $trigger[0].getBoundingClientRect().left;
-    var parentLeft = $navDropdowns[0].parentElement.getBoundingClientRect().left;
+    // Untransformed left of the box itself; its parent may be display:contents (rect 0).
+    var parentLeft = box.getBoundingClientRect().left - (gsap.getProperty(box, 'x') || 0);
     var targetX = triggerLeft - parentLeft - offset;
-    var dropdownWidth = $target[0].getBoundingClientRect().width;
+    var dropdownWidth = panel.getBoundingClientRect().width;
     var viewportWidth = window.innerWidth;
     var parentLeftAbs = parentLeft;
     var minX = offset;
